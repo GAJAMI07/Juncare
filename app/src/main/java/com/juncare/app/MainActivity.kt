@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         header.textSize = 22f
         header.setTypeface(null, Typeface.BOLD)
         col.addView(header)
-        note(col, "테스트 버전 0.3 · 기록은 이 폰 안에만 저장돼요")
+        note(col, "테스트 버전 0.4 · 기록은 이 폰 안에만 저장돼요")
 
         // ---------- 프로필 ----------
         section(col, "프로필")
@@ -216,6 +216,12 @@ class MainActivity : Activity() {
             toast("목록에서 '쭌이 돌봄'을 찾아 허용해 주세요")
         }
 
+        // ---------- 잔디밭 위젯 ----------
+        section(col, "잔디밭 위젯")
+        note(col, "바탕화면 빈 곳을 길게 누르기 → 위젯 → 쭌이 돌봄 → 잔디밭을 놓아 주세요.\n" +
+            "놓은 뒤 잔디밭을 한 번 눌러 주면 위치를 기억해서, 강아지가 쉬고 싶을 때 그쪽으로 걸어가 들어가요.\n" +
+            "화면 위 강아지를 꺼두면 강아지는 늘 잔디밭에 있어요.")
+
         // ---------- 기록 ----------
         section(col, "기록")
         logView = TextView(this)
@@ -283,6 +289,7 @@ class MainActivity : Activity() {
             startForegroundService(svc)
             Store.setOverlayOn(this, true)
         }
+        GardenWidget.refresh(this)
         refresh()
     }
 

@@ -88,6 +88,12 @@ object Store {
     fun hiddenApps(c: Context): Set<String> = p(c).getStringSet("hiddenApps", null) ?: DEFAULT_HIDDEN
     fun setHiddenApps(c: Context, v: Set<String>) = p(c).edit().putStringSet("hiddenApps", HashSet(v)).apply()
 
+    /** 잔디밭 위젯: 강아지가 지금 잔디밭에 있는지, 위젯의 화면 위치(가로 중심, 픽셀) */
+    fun dogInGarden(c: Context): Boolean = p(c).getBoolean("dogInGarden", true)
+    fun setDogInGarden(c: Context, v: Boolean) = p(c).edit().putBoolean("dogInGarden", v).apply()
+    fun gardenX(c: Context): Int = p(c).getInt("gardenX", -1)
+    fun setGardenX(c: Context, v: Int) = p(c).edit().putInt("gardenX", v).apply()
+
     /** "먹였어요"를 누른 직후 강아지가 기뻐하는 시간 */
     fun happyUntil(c: Context): Long = p(c).getLong("happyUntil", 0L)
     fun setHappyUntil(c: Context, v: Long) = p(c).edit().putLong("happyUntil", v).apply()

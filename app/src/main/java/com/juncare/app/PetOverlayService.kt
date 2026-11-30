@@ -50,6 +50,11 @@ class PetOverlayService : Service() {
     private var touchable = true
     private var launcherPkgs: Set<String> = emptySet()
     private var appliedScale = -1f
+    private var onHomeNow = false
+    // 잔디밭 위젯 드나들기
+    private var goingGarden = false
+    private var inGarden = false
+    private var gardenUntil = 0L
 
     private val loop = object : Runnable {
         override fun run() {
@@ -93,6 +98,9 @@ class PetOverlayService : Service() {
         launcherPkgs = ForegroundApp.launchers(this)
 
         x = resources.displayMetrics.widthPixels / 3f
+        // 화면 위로 나왔으니 잔디밭은 비워 둠
+        Store.setDogInGarden(this, false)
+        GardenWidget.refresh(this)
         handler.post(loop)
     }
 
@@ -104,6 +112,9 @@ class PetOverlayService : Service() {
             wm.removeView(root)
             added = false
         }
+        // 화면 위 강아지를 끄면 강아지는 잔디밭에서 지냄
+        Store.setDogInGarden(this, true)
+        GardenWidget.refresh(this)
         super.onDestroy()
     }
 
@@ -164,6 +175,7 @@ class PetOverlayService : Service() {
         val pkg = if (access) ForegroundApp.current(this) else null
         // 권한이 없으면 어떤 앱인지 몰라서 "바탕화면이 아닌 곳"으로 취급 (보이되 터치는 통과)
         val onHome = pkg != null && pkg in launcherPkgs
+        onHomeNow = onHome
         val inHiddenApp = pkg != null && Store.hideInApps(this) && pkg in Store.hiddenApps(this)
 
         val show = when {
@@ -176,7 +188,7 @@ class PetOverlayService : Service() {
         val hide = !show
         if (hide != hiddenByApp) {
             hiddenByApp = hide
-            root.visibility = if (hide) View.GONE else View.VISIBLE
+            applyVisibility()
         }
         if (canTouch != touchable && added) {
             touchable = canTouch
@@ -188,6 +200,35 @@ class PetOverlayService : Service() {
             if (!canTouch) actionRow.visibility = View.GONE
             wm.updateViewLayout(root, lp)
         }
+    }
+
+    private fun applyVisibility() {
+        root.visibility = if (hiddenByApp || inGarden) View.GONE else View.VISIBLE
+    }
+
+    /** 잔디밭 위젯의 가운데로 가려면 강아지 왼쪽 끝이 있어야 할 자리 */
+    private fun gardenTargetX(): Float {
+        val maxX = (resources.displayMetrics.widthPixels - pet.width).toFloat().coerceAtLeast(0f)
+        return (Store.gardenX(this) - pet.width / 2f).coerceIn(0f, maxX)
+    }
+
+    private fun enterGarden(now: Long) {
+        goingGarden = false
+        inGarden = true
+        gardenUntil = now + Random.nextLong(20_000, 60_000)
+        actionRow.visibility = View.GONE
+        applyVisibility()
+        Store.setDogInGarden(this, true)
+        GardenWidget.refresh(this)
+    }
+
+    private fun leaveGarden(now: Long) {
+        inGarden = false
+        Store.setDogInGarden(this, false)
+        GardenWidget.refresh(this)
+        pose = Pose.SIT
+        poseUntil = now + 3000
+        applyVisibility()
     }
 
     /** 크기 비율 → 도트 한 칸의 픽셀 수 (처음 크기 = 3.5dp) */
@@ -228,6 +269,12 @@ class PetOverlayService : Service() {
         if (pd == null && actionRow.visibility == View.VISIBLE) actionRow.visibility = View.GONE
         val happy = Store.happyUntil(this) > now
 
+        // 잔디밭에서 쉬는 중: 시간이 다 되거나, 약 시간이거나, 칭찬받으면 나옴
+        if (inGarden) {
+            if (pd != null || happy || now > gardenUntil) leaveGarden(now) else return
+        }
+        if (goingGarden && (pd != null || happy || !onHomeNow || Store.gardenX(this) < 0)) goingGarden = false
+
         val wantBubble: String? = when {
             pd != null -> Messages.overlayBeg(this, pd.stage)
             happy -> Messages.overlayThanks(this)
@@ -239,7 +286,18 @@ class PetOverlayService : Service() {
         when {
             pd != null -> pose = Pose.BEG
             happy -> pose = Pose.HAPPY
+            goingGarden -> pose = Pose.WALK
             pose == Pose.BEG || pose == Pose.HAPPY || now > poseUntil -> pickNextPose(now)
+        }
+
+        if (goingGarden) {
+            val tx = gardenTargetX()
+            if (Math.abs(x - tx) <= dpf(2f)) {
+                x = tx
+                enterGarden(now)
+                return
+            }
+            dir = if (tx > x) 1 else -1
         }
 
         if (pose == Pose.WALK) {
@@ -267,7 +325,8 @@ class PetOverlayService : Service() {
         }
 
         pet.pose = pose
-        pet.frame = (tick / 4).toInt()
+        // 걸을 때는 4단계 다리 움직임을 더 촘촘하게 (약 0.17초마다)
+        pet.frame = (if (pose == Pose.WALK) tick / 2 else tick / 4).toInt()
         pet.facingRight = dir > 0
         pet.invalidate()
 
@@ -290,6 +349,14 @@ class PetOverlayService : Service() {
             r < 85 -> Pose.SLEEP
             Store.allowBelly(this) -> Pose.BELLY
             else -> Pose.SIT
+        }
+        // 바탕화면에서 쉬고 싶어지면 가끔 잔디밭으로 걸어감
+        val rest = pose == Pose.SIT || pose == Pose.SLEEP || pose == Pose.BELLY
+        if (rest && onHomeNow && Store.gardenX(this) >= 0 && Random.nextInt(100) < 35) {
+            goingGarden = true
+            pose = Pose.WALK
+            poseUntil = now + 60_000
+            return
         }
         if (pose == Pose.WALK && Random.nextInt(3) == 0) dir = -dir
         val dur = when (pose) {
