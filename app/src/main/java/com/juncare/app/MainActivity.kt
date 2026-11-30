@@ -2,6 +2,7 @@ package com.juncare.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var logView: TextView
     private lateinit var overlayBtn: Button
     private lateinit var exactBtn: Button
+    private lateinit var usageBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,7 +101,7 @@ class MainActivity : Activity() {
         header.textSize = 22f
         header.setTypeface(null, Typeface.BOLD)
         col.addView(header)
-        note(col, "테스트 버전 0.1 · 기록은 이 폰 안에만 저장돼요")
+        note(col, "테스트 버전 0.2 · 기록은 이 폰 안에만 저장돼요")
 
         // ---------- 프로필 ----------
         section(col, "프로필")
@@ -175,6 +177,36 @@ class MainActivity : Activity() {
         col.addView(squish)
         note(col, "처음 켤 때 '다른 앱 위에 표시' 권한 화면이 열려요. 허용한 뒤 다시 눌러주세요.")
 
+        // ---------- 크기 ----------
+        section(col, "강아지 크기")
+        val sizeGroup = RadioGroup(this)
+        sizeGroup.orientation = LinearLayout.HORIZONTAL
+        val sizes = listOf("아주 작게" to 0.4f, "작게" to 0.5f, "보통" to 0.67f, "크게" to 1.0f)
+        val current = Store.petScale(this)
+        for ((label, v) in sizes) {
+            val rb = RadioButton(this)
+            rb.id = View.generateViewId()
+            rb.text = label
+            sizeGroup.addView(rb)
+            if (Math.abs(v - current) < 0.01f) sizeGroup.check(rb.id)
+            rb.setOnClickListener { Store.setPetScale(this, v) }
+        }
+        col.addView(sizeGroup)
+
+        // ---------- 숨길 앱 ----------
+        section(col, "강아지를 숨길 앱")
+        note(col, "키보드가 올라오면 강아지는 키보드 뒤로 숨어서 터치를 방해하지 않아요.")
+        val hideCb = CheckBox(this)
+        hideCb.text = "고른 앱이 켜져 있을 땐 숨기기"
+        hideCb.isChecked = Store.hideInApps(this)
+        hideCb.setOnCheckedChangeListener { _, v -> Store.setHideInApps(this, v) }
+        col.addView(hideCb)
+        button(col, "숨길 앱 고르기 (메신저·문자 기본 포함)") { pickHiddenApps() }
+        usageBtn = button(col, "어떤 앱이 켜졌는지 확인하도록 허용하기") {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            toast("목록에서 '쭌이 돌봄'을 찾아 허용해 주세요")
+        }
+
         // ---------- 기록 ----------
         section(col, "기록")
         logView = TextView(this)
@@ -183,6 +215,35 @@ class MainActivity : Activity() {
         col.addView(logView)
 
         return scroll
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickHiddenApps() {
+        val pm = packageManager
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val hidden = Store.hiddenApps(this).toMutableSet()
+        val apps = pm.queryIntentActivities(launcher, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }
+            .filter { it.first != packageName }
+            .sortedWith(compareByDescending<Pair<String, String>> { it.first in hidden }.thenBy { it.second })
+        if (apps.isEmpty()) {
+            toast("앱 목록을 불러오지 못했어요")
+            return
+        }
+        val labels = apps.map { it.second }.toTypedArray()
+        val checked = apps.map { it.first in hidden }.toBooleanArray()
+        AlertDialog.Builder(this)
+            .setTitle("강아지를 숨길 앱")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                if (isChecked) hidden.add(apps[which].first) else hidden.remove(apps[which].first)
+            }
+            .setPositiveButton("저장") { _, _ ->
+                Store.setHiddenApps(this, hidden)
+                toast("저장했어요")
+            }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun toggleOverlay() {
@@ -238,6 +299,7 @@ class MainActivity : Activity() {
         }
 
         exactBtn.visibility = if (Scheduler.canExact(this)) View.GONE else View.VISIBLE
+        usageBtn.visibility = if (ForegroundApp.hasAccess(this)) View.GONE else View.VISIBLE
 
         overlayBtn.text = if (Store.overlayOn(this)) "강아지 숨기기" else "화면에 강아지 띄우기"
 

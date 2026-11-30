@@ -11,7 +11,16 @@ import kotlin.math.cos
 import kotlin.math.exp
 
 /** 도트 강아지를 확대해서 그리는 화면. 누르면 말랑하게 됴잉됴잉 */
-class PetView(context: Context, private val pixelSize: Float) : View(context) {
+class PetView(context: Context, initialPixelPx: Int) : View(context) {
+
+    /** 도트 한 칸이 화면에서 몇 픽셀인지 (정수여야 도트가 고르게 보임) */
+    var pixelPx: Int = initialPixelPx
+        set(v) {
+            if (field != v) {
+                field = v
+                requestLayout()
+            }
+        }
 
     var pose: Pose = Pose.STAND
     var frame: Int = 0
@@ -30,7 +39,7 @@ class PetView(context: Context, private val pixelSize: Float) : View(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension((PetRenderer.W * pixelSize).toInt(), (PetRenderer.H * pixelSize).toInt())
+        setMeasuredDimension(PetRenderer.W * pixelPx, PetRenderer.H * pixelPx)
     }
 
     override fun onDraw(canvas: Canvas) {

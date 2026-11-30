@@ -55,6 +55,31 @@ object Store {
     fun allowSquish(c: Context): Boolean = p(c).getBoolean("allowSquish", true)
     fun setAllowSquish(c: Context, v: Boolean) = p(c).edit().putBoolean("allowSquish", v).apply()
 
+    /** 강아지 크기 비율 (1.0 = 처음 크기) */
+    fun petScale(c: Context): Float = p(c).getFloat("petScale", 0.67f)
+    fun setPetScale(c: Context, v: Float) = p(c).edit().putFloat("petScale", v).apply()
+
+    /** 고른 앱이 켜져 있을 때 강아지 숨기기 */
+    fun hideInApps(c: Context): Boolean = p(c).getBoolean("hideInApps", true)
+    fun setHideInApps(c: Context, v: Boolean) = p(c).edit().putBoolean("hideInApps", v).apply()
+
+    /** 기본으로 숨기는 메신저·문자 앱 */
+    val DEFAULT_HIDDEN: Set<String> = setOf(
+        "com.kakao.talk",
+        "com.samsung.android.messaging",
+        "com.google.android.apps.messaging",
+        "com.android.mms",
+        "jp.naver.line.android",
+        "org.telegram.messenger",
+        "com.facebook.orca",
+        "com.instagram.android",
+        "com.discord",
+        "com.nhn.android.band"
+    )
+
+    fun hiddenApps(c: Context): Set<String> = p(c).getStringSet("hiddenApps", null) ?: DEFAULT_HIDDEN
+    fun setHiddenApps(c: Context, v: Set<String>) = p(c).edit().putStringSet("hiddenApps", HashSet(v)).apply()
+
     /** "먹였어요"를 누른 직후 강아지가 기뻐하는 시간 */
     fun happyUntil(c: Context): Long = p(c).getLong("happyUntil", 0L)
     fun setHappyUntil(c: Context, v: Long) = p(c).edit().putLong("happyUntil", v).apply()

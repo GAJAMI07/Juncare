@@ -46,6 +46,8 @@ class PetOverlayService : Service() {
     private var tapTextUntil = 0L
     private var shownBubble: String? = null
     private var pendingKey: String? = null
+    private var hiddenByApp = false
+    private var appliedScale = -1f
 
     private val loop = object : Runnable {
         override fun run() {
@@ -75,7 +77,10 @@ class PetOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            // NOT_FOCUSABLE + ALT_FOCUSABLE_IM: 키보드가 올라오면 강아지는 키보드 "뒤"로 가서 터치를 가로채지 않음
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.BOTTOM or Gravity.START
@@ -142,13 +147,18 @@ class PetOverlayService : Service() {
             actionRow.addView(b)
         }
 
-        pet = PetView(this, dpf(3.5f))
+        pet = PetView(this, pixelPxFor(Store.petScale(this)))
+        appliedScale = Store.petScale(this)
         pet.setOnClickListener { onPetTap() }
 
         root.addView(bubble)
         root.addView(actionRow)
         root.addView(pet)
     }
+
+    /** 크기 비율 → 도트 한 칸의 픽셀 수 (처음 크기 = 3.5dp) */
+    private fun pixelPxFor(scale: Float): Int =
+        Math.round(3.5f * scale * resources.displayMetrics.density).coerceAtLeast(2)
 
     private fun onPetTap() {
         if (Store.allowSquish(this)) pet.squish()
@@ -167,6 +177,24 @@ class PetOverlayService : Service() {
     private fun step() {
         val now = System.currentTimeMillis()
         tick++
+
+        // 크기 설정이 바뀌었으면 바로 반영
+        val scale = Store.petScale(this)
+        if (scale != appliedScale) {
+            appliedScale = scale
+            pet.pixelPx = pixelPxFor(scale)
+        }
+
+        // 약 1초마다: 숨길 앱이 켜져 있으면 강아지를 숨김
+        if (tick % 12 == 0L) {
+            val pkg = if (Store.hideInApps(this)) ForegroundApp.current(this) else null
+            val hide = pkg != null && pkg in Store.hiddenApps(this)
+            if (hide != hiddenByApp) {
+                hiddenByApp = hide
+                root.visibility = if (hide) View.GONE else View.VISIBLE
+            }
+        }
+        if (hiddenByApp) return
 
         val pd = Store.activePending(this, now)
         pendingKey = pd?.key
