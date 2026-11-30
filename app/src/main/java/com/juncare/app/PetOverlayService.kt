@@ -47,6 +47,8 @@ class PetOverlayService : Service() {
     private var shownBubble: String? = null
     private var pendingKey: String? = null
     private var hiddenByApp = false
+    private var touchable = true
+    private var launcherPkgs: Set<String> = emptySet()
     private var appliedScale = -1f
 
     private val loop = object : Runnable {
@@ -88,6 +90,7 @@ class PetOverlayService : Service() {
         lp.y = dp(72)
         wm.addView(root, lp)
         added = true
+        launcherPkgs = ForegroundApp.launchers(this)
 
         x = resources.displayMetrics.widthPixels / 3f
         handler.post(loop)
@@ -156,6 +159,37 @@ class PetOverlayService : Service() {
         root.addView(pet)
     }
 
+    private fun updatePlacement() {
+        val access = ForegroundApp.hasAccess(this)
+        val pkg = if (access) ForegroundApp.current(this) else null
+        // 권한이 없으면 어떤 앱인지 몰라서 "바탕화면이 아닌 곳"으로 취급 (보이되 터치는 통과)
+        val onHome = pkg != null && pkg in launcherPkgs
+        val inHiddenApp = pkg != null && Store.hideInApps(this) && pkg in Store.hiddenApps(this)
+
+        val show = when {
+            !access -> true
+            Store.showWhere(this) == "home" -> onHome
+            else -> !inHiddenApp
+        }
+        val canTouch = Store.touchWhere(this) == "everywhere" || onHome
+
+        val hide = !show
+        if (hide != hiddenByApp) {
+            hiddenByApp = hide
+            root.visibility = if (hide) View.GONE else View.VISIBLE
+        }
+        if (canTouch != touchable && added) {
+            touchable = canTouch
+            lp.flags = if (canTouch) {
+                lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            } else {
+                lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+            if (!canTouch) actionRow.visibility = View.GONE
+            wm.updateViewLayout(root, lp)
+        }
+    }
+
     /** 크기 비율 → 도트 한 칸의 픽셀 수 (처음 크기 = 3.5dp) */
     private fun pixelPxFor(scale: Float): Int =
         Math.round(3.5f * scale * resources.displayMetrics.density).coerceAtLeast(2)
@@ -185,15 +219,8 @@ class PetOverlayService : Service() {
             pet.pixelPx = pixelPxFor(scale)
         }
 
-        // 약 1초마다: 숨길 앱이 켜져 있으면 강아지를 숨김
-        if (tick % 12 == 0L) {
-            val pkg = if (Store.hideInApps(this)) ForegroundApp.current(this) else null
-            val hide = pkg != null && pkg in Store.hiddenApps(this)
-            if (hide != hiddenByApp) {
-                hiddenByApp = hide
-                root.visibility = if (hide) View.GONE else View.VISIBLE
-            }
-        }
+        // 약 1초마다: 지금 켜진 앱을 보고 보일지 / 만질 수 있을지 결정
+        if (tick % 12 == 1L) updatePlacement()
         if (hiddenByApp) return
 
         val pd = Store.activePending(this, now)

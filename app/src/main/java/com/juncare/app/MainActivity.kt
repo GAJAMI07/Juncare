@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         header.textSize = 22f
         header.setTypeface(null, Typeface.BOLD)
         col.addView(header)
-        note(col, "테스트 버전 0.2 · 기록은 이 폰 안에만 저장돼요")
+        note(col, "테스트 버전 0.3 · 기록은 이 폰 안에만 저장돼요")
 
         // ---------- 프로필 ----------
         section(col, "프로필")
@@ -177,6 +177,15 @@ class MainActivity : Activity() {
         col.addView(squish)
         note(col, "처음 켤 때 '다른 앱 위에 표시' 권한 화면이 열려요. 허용한 뒤 다시 눌러주세요.")
 
+        // ---------- 보이는 곳 / 만지는 곳 ----------
+        section(col, "강아지가 보이는 곳")
+        radioRow(col, listOf("바탕화면에서만" to "home", "모든 앱에서 (숨길 앱 제외)" to "everywhere"),
+            Store.showWhere(this)) { Store.setShowWhere(this, it) }
+        section(col, "강아지를 만질 수 있는 곳")
+        radioRow(col, listOf("바탕화면에서만" to "home", "어디서나" to "everywhere"),
+            Store.touchWhere(this)) { Store.setTouchWhere(this, it) }
+        note(col, "만질 수 없는 곳에서는 강아지를 눌러도 뒤에 있는 앱이 눌려요. 바탕화면인지 알려면 아래 '확인 허용'이 필요해요.")
+
         // ---------- 크기 ----------
         section(col, "강아지 크기")
         val sizeGroup = RadioGroup(this)
@@ -202,7 +211,7 @@ class MainActivity : Activity() {
         hideCb.setOnCheckedChangeListener { _, v -> Store.setHideInApps(this, v) }
         col.addView(hideCb)
         button(col, "숨길 앱 고르기 (메신저·문자 기본 포함)") { pickHiddenApps() }
-        usageBtn = button(col, "어떤 앱이 켜졌는지 확인하도록 허용하기") {
+        usageBtn = button(col, "바탕화면·앱 확인 허용하기 (필요)") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             toast("목록에서 '쭌이 돌봄'을 찾아 허용해 주세요")
         }
@@ -215,6 +224,20 @@ class MainActivity : Activity() {
         col.addView(logView)
 
         return scroll
+    }
+
+    private fun radioRow(parent: LinearLayout, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
+        val g = RadioGroup(this)
+        g.orientation = LinearLayout.VERTICAL
+        for ((label, value) in options) {
+            val rb = RadioButton(this)
+            rb.id = View.generateViewId()
+            rb.text = label
+            g.addView(rb)
+            if (value == current) g.check(rb.id)
+            rb.setOnClickListener { onPick(value) }
+        }
+        parent.addView(g)
     }
 
     @Suppress("DEPRECATION")

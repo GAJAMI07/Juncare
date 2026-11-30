@@ -59,6 +59,14 @@ object Store {
     fun petScale(c: Context): Float = p(c).getFloat("petScale", 0.67f)
     fun setPetScale(c: Context, v: Float) = p(c).edit().putFloat("petScale", v).apply()
 
+    /** 강아지가 보이는 곳: "home"(바탕화면에서만) / "everywhere"(모든 앱, 숨길 앱 제외) */
+    fun showWhere(c: Context): String = p(c).getString("showWhere", "home") ?: "home"
+    fun setShowWhere(c: Context, v: String) = p(c).edit().putString("showWhere", v).apply()
+
+    /** 강아지를 만질 수 있는 곳: "home" / "everywhere" */
+    fun touchWhere(c: Context): String = p(c).getString("touchWhere", "home") ?: "home"
+    fun setTouchWhere(c: Context, v: String) = p(c).edit().putString("touchWhere", v).apply()
+
     /** 고른 앱이 켜져 있을 때 강아지 숨기기 */
     fun hideInApps(c: Context): Boolean = p(c).getBoolean("hideInApps", true)
     fun setHideInApps(c: Context, v: Boolean) = p(c).edit().putBoolean("hideInApps", v).apply()

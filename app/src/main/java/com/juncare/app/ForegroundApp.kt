@@ -26,6 +26,16 @@ object ForegroundApp {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    /** 바탕화면(런처) 앱 목록 */
+    @Suppress("DEPRECATION")
+    fun launchers(c: Context): Set<String> {
+        val home = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_HOME)
+        return c.packageManager.queryIntentActivities(home, 0)
+            .map { it.activityInfo.packageName }
+            .toSet()
+    }
+
     @Suppress("DEPRECATION")
     fun current(c: Context): String? {
         if (!hasAccess(c)) return null
