@@ -134,6 +134,17 @@ object PetRenderer {
         return far to near
     }
 
+    /**
+     * 꼬리 흔들림: 몸이 들썩일 때 꼬리는 한 박자 늦게 따라와서 (몸만 올라가고 꼬리는 그대로)
+     * 통통 튀는 느낌이 나고, 걸을 땐 좌우로 1칸씩 살랑여요.
+     */
+    private fun tailOffset(pose: Pose, frame: Int): Pair<Float, Float> {
+        if (pose != Pose.WALK) return 0f to 0f
+        val x = if (frame % 4 < 2) 0f else 1f
+        val y = if (frame % 4 == 2) -1f else 0f
+        return x to y
+    }
+
     private fun bob(pose: Pose, frame: Int): Float =
         if (pose == Pose.WALK && frame % 2 == 1) -1f else 0f
 
@@ -141,22 +152,23 @@ object PetRenderer {
         Pose.STAND, Pose.WALK -> {
             val (far, near) = walkLegs(pose == Pose.WALK, frame)
             val b = bob(pose, frame)
-            val tailWag = if (pose == Pose.WALK && frame % 2 == 0) 1f else 0f
-            far + listOf(
-                Ov(4f, 4f + b - tailWag, 13f, 13f + b - tailWag),     // 말린 꼬리
-            ) + near + listOf(
+            val (tx, ty) = tailOffset(pose, frame)
+            far + near + listOf(
                 Ov(8f, 9f + b, 23f, 19f + b),                        // 몸
+                Ov(6f + tx, 4f + ty, 15f + tx, 12f + ty),           // 등 위로 말려 올라간 꼬리
+                Ov(5f + tx, 6f + ty, 9f + tx, 10f + ty)             // 꼬리 끝 털 뭉치
             ) + ears(0f, b) + listOf(
                 Ov(19f, 2f + b, 30f, 13f + b),                       // 머리
                 Ov(26f, 7f + b, 33f, 12f + b)                        // 주둥이
             )
         }
         Pose.SIT, Pose.BEG, Pose.HAPPY -> {
-            val tailTop = if (pose == Pose.HAPPY) (if (frame % 2 == 0) 6f else 9f) else 8f
             val pawUp = pose == Pose.BEG && frame % 2 == 1
+            val wag = if (pose == Pose.HAPPY) (if (frame % 2 == 0) -1f else 1f) else 0f
             listOf(
-                Ov(5f, tailTop, 13f, tailTop + 8f),                     // 꼬리 (기쁠 때 흔들림)
                 Ov(9f, 11f, 20f, 23f),                                  // 엉덩이
+                Ov(6f + wag, 7f, 15f + wag, 15f),                       // 엉덩이 위로 말린 꼬리 (기쁠 때 좌우로)
+                Ov(5f + wag, 9f, 9f + wag, 13f),
                 Ov(13f, 8f, 23f, 20f),                                  // 가슴
                 Leg(18f, 20.5f, 15f, 18.5f, 21f, 23f),                  // 앞다리
                 if (pawUp) Leg(21f, 23.5f, 12f, 22f, 24.5f, 16f) else Leg(21f, 23.5f, 15f, 21.5f, 24f, 23f)
@@ -218,6 +230,8 @@ object PetRenderer {
                 val b = bob(pose, frame)
                 shadeInside(cv, RectF(8f, 9f + b, 23f, 19f + b), 8f, 16f + b, 23f, 19f + b)
                 earPink(cv, 0f, b)
+                val (tx, ty) = tailOffset(pose, frame)
+                shadeInside(cv, RectF(6f + tx, 4f + ty, 15f + tx, 12f + ty), 7f + tx, 10f + ty, 15f + tx, 12f + ty)
                 px(cv, 25f, 6f + b, 26f, 8f + b, DARK)     // 눈
                 px(cv, 31f, 8f + b, 33f, 10f + b, DARK)    // 코
                 px(cv, 22f, 9f + b, 24f, 10f + b, PINK)    // 볼
@@ -225,6 +239,8 @@ object PetRenderer {
             Pose.SIT, Pose.BEG, Pose.HAPPY -> {
                 shadeInside(cv, RectF(9f, 11f, 20f, 23f), 9f, 19f, 20f, 23f)
                 earPink(cv, -1f, -1f)
+                val wag = if (pose == Pose.HAPPY) (if (frame % 2 == 0) -1f else 1f) else 0f
+                shadeInside(cv, RectF(6f + wag, 7f, 15f + wag, 15f), 7f + wag, 13f, 15f + wag, 15f)
                 px(cv, 30f, 7f, 32f, 9f, DARK)     // 코
                 if (pose == Pose.HAPPY) {
                     // 웃는 눈 ^

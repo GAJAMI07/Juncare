@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         header.textSize = 22f
         header.setTypeface(null, Typeface.BOLD)
         col.addView(header)
-        note(col, "테스트 버전 0.5 · 기록은 이 폰 안에만 저장돼요")
+        note(col, "테스트 버전 0.6 · 기록은 이 폰 안에만 저장돼요")
 
         // ---------- 프로필 ----------
         section(col, "프로필")
