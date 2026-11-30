@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         header.textSize = 22f
         header.setTypeface(null, Typeface.BOLD)
         col.addView(header)
-        note(col, "테스트 버전 0.4 · 기록은 이 폰 안에만 저장돼요")
+        note(col, "테스트 버전 0.5 · 기록은 이 폰 안에만 저장돼요")
 
         // ---------- 프로필 ----------
         section(col, "프로필")
@@ -163,7 +163,8 @@ class MainActivity : Activity() {
         note(col, "'지금 테스트'를 누르면 바로 알림이 오고, 처리하지 않으면 1분·2분 뒤 더 조르고 4분 뒤 놓친 약으로 기록돼요. (실제 알림은 30분·1시간·2시간)")
 
         // ---------- 화면 위 펫 ----------
-        section(col, "화면 위 강아지")
+        section(col, "강아지가 돌아다니는 곳")
+        note(col, "기본은 바탕화면에 놓은 잔디밭 위젯 안에서만 돌아다녀요. 원하면 화면 여기저기로 꺼내 줄 수 있어요.")
         overlayBtn = button(col, "") { toggleOverlay() }
         val belly = CheckBox(this)
         belly.text = "발라당 동작 허용"
@@ -175,7 +176,7 @@ class MainActivity : Activity() {
         squish.isChecked = Store.allowSquish(this)
         squish.setOnCheckedChangeListener { _, v -> Store.setAllowSquish(this, v) }
         col.addView(squish)
-        note(col, "처음 켤 때 '다른 앱 위에 표시' 권한 화면이 열려요. 허용한 뒤 다시 눌러주세요.")
+        note(col, "아래 설정은 화면 여기저기 모드에서 쓰여요. 처음 켤 때 '다른 앱 위에 표시' 권한 화면이 열려요. 허용한 뒤 다시 눌러주세요.")
 
         // ---------- 보이는 곳 / 만지는 곳 ----------
         section(col, "강아지가 보이는 곳")
@@ -218,9 +219,8 @@ class MainActivity : Activity() {
 
         // ---------- 잔디밭 위젯 ----------
         section(col, "잔디밭 위젯")
-        note(col, "바탕화면 빈 곳을 길게 누르기 → 위젯 → 쭌이 돌봄 → 잔디밭을 놓아 주세요.\n" +
-            "놓은 뒤 잔디밭을 한 번 눌러 주면 위치를 기억해서, 강아지가 쉬고 싶을 때 그쪽으로 걸어가 들어가요.\n" +
-            "화면 위 강아지를 꺼두면 강아지는 늘 잔디밭에 있어요.")
+        note(col, "바탕화면 빈 곳을 길게 누르기 → 위젯 → 쭌이 돌봄 → 잔디밭을 놓아 주세요. 강아지가 그 안에서 걸어 다니고 앉아 쉬어요. 약 시간이 되면 약봉투를 물고 기다려요.\n" +
+            "화면 여기저기 모드일 때는 잔디밭을 한 번 눌러 두면 위치를 기억해서, 강아지가 쉬고 싶을 때 그쪽으로 걸어가 들어가요.")
 
         // ---------- 기록 ----------
         section(col, "기록")
@@ -331,7 +331,7 @@ class MainActivity : Activity() {
         exactBtn.visibility = if (Scheduler.canExact(this)) View.GONE else View.VISIBLE
         usageBtn.visibility = if (ForegroundApp.hasAccess(this)) View.GONE else View.VISIBLE
 
-        overlayBtn.text = if (Store.overlayOn(this)) "강아지 숨기기" else "화면에 강아지 띄우기"
+        overlayBtn.text = if (Store.overlayOn(this)) "잔디밭 안에서만 돌아다니게 하기" else "화면 여기저기 돌아다니게 하기 (선택)"
 
         val lines = Store.logLines(this)
         logView.text = if (lines.isEmpty()) "아직 기록이 없어요" else lines.take(30).joinToString("\n")

@@ -41,6 +41,7 @@ object Actions {
                 Notifier.cancel(c, key)
             }
         }
+        GardenWidget.refresh(c)
     }
 }
 

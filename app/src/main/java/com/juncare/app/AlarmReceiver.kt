@@ -68,5 +68,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 Notifier.simple(c, Messages.missedTitle(c, pd.medName), "기록에 남겨뒀어요")
             }
         }
+            // 잔디밭 강아지도 약봉투를 물거나 내려놓게
+        GardenWidget.refresh(c)
     }
 }

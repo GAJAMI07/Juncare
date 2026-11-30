@@ -6,9 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
 import android.widget.Toast
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Calendar
 
 /** 바탕화면 잔디밭 위젯. 강아지가 쉬러 들어오는 곳 */
@@ -24,7 +28,13 @@ class GardenWidget : AppWidgetProvider() {
             val b = i.sourceBounds
             if (b != null) Store.setGardenX(c, b.centerX())
             val name = Store.name(c)
-            Toast.makeText(c, "여기가 ${name}의 잔디밭이에요", Toast.LENGTH_SHORT).show()
+            val pd = Store.activePending(c, System.currentTimeMillis())
+            if (pd != null) {
+                // 약봉투를 물고 있을 땐 알림을 다시 띄워서 바로 "먹였어요"를 누를 수 있게
+                Notifier.showDose(c, pd)
+            } else {
+                Toast.makeText(c, "♥ ${name}의 잔디밭이에요", Toast.LENGTH_SHORT).show()
+            }
             refresh(c)
         }
     }
@@ -36,15 +46,33 @@ class GardenWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(c)
             val ids = mgr.getAppWidgetIds(ComponentName(c, GardenWidget::class.java))
             if (ids.isEmpty()) return
-            val dogIn = Store.dogInGarden(c) || !Store.overlayOn(c)
+            val now = System.currentTimeMillis()
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val night = hour >= 23 || hour < 7
+            // 화면 여기저기 모드에서 강아지가 밖에 나가 있으면 잔디밭은 비어 있음
+            val dogHome = !Store.overlayOn(c) || Store.dogInGarden(c)
+            val scene = when {
+                !dogHome -> GardenScene.EMPTY
+                Store.activePending(c, now) != null -> GardenScene.MEDS
+                night -> GardenScene.NIGHT
+                else -> GardenScene.PLAY
+            }
 
+            // 그림을 파일로 저장하고 주소만 위젯에 보냄 (바탕화면 앱이 캐시하지 않게 매번 새 이름)
+            val dir = File(c.cacheDir, FrameProvider.DIR)
+            dir.mkdirs()
+            dir.listFiles()?.forEach { it.delete() }
+            val stamp = now
             val rv = RemoteViews(c.packageName, R.layout.widget_garden)
             rv.removeAllViews(R.id.flipper)
-            for (bmp in GardenRenderer.frames(dogIn, night)) {
+            for (f in 0 until GardenRenderer.FRAMES) {
+                val name = "g_${stamp}_$f.png"
+                val bmp = GardenRenderer.frame(f, scene)
+                FileOutputStream(File(dir, name)).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bmp.recycle()
+                val uri = Uri.parse("content://${FrameProvider.AUTH}/$name")
                 val fr = RemoteViews(c.packageName, R.layout.widget_frame)
-                fr.setImageViewBitmap(R.id.frame, bmp)
+                fr.setImageViewUri(R.id.frame, uri)
                 rv.addView(R.id.flipper, fr)
             }
             // 눌린 위치(sourceBounds)를 받으려면 변경 가능한 PendingIntent여야 합니다

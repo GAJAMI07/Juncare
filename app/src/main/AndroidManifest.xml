@@ -56,6 +56,11 @@
             </intent-filter>
         </receiver>
 
+        <provider
+            android:name=".FrameProvider"
+            android:authorities="com.juncare.app.frames"
+            android:exported="true" />
+
         <receiver
             android:name=".GardenWidget"
             android:exported="false"
